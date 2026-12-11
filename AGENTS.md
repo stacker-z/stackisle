@@ -94,14 +94,17 @@ stackisle/
 │   Live dispatcher cache = Docker volume `aem-dispatcher-cache` (docroot /mnt/var/www/html
 │   in the container) — inspect with `docker exec`, purge with `make dispatcher-flush`.
 │   Nothing is created at the project root: no root author/ publish/ certs/ nginx/
-│   dispatcher/ cache/ — those were the old layout.
+│   dispatcher/ cache/ — those were the old layout. Only exception: the gitignored
+│   stackisle-evals-result/ written by the eval runner (not by make).
 │
 ├── docs/setup-guide.md          # Step-by-step guide (steps 1–12, checks, undo, pitfalls)
 │
 └── .claude/skills/stackisle/    # Agent skill (plain Markdown — usable by any agent)
     ├── SKILL.md                 # Workflow + task recipes
     ├── references/              # Detailed reference docs (see table below)
-    └── evals/evals.json         # Behaviour tests for the skill (prompts + expectations)
+    └── evals/                   # Tests for the agent docs — see evals/README.md
+        ├── evals.json           #   prompts + expectations
+        └── run-evals.sh         #   with/without runs, separate grader → scorecard (user runs it)
 ```
 
 ## Entry points
@@ -237,7 +240,25 @@ for direct browser/curl access.
   `mk/<stack>.mk` (auto-included; see `mk/README.md`), scripts in `scripts/<stack>/`.
 - **Docs move with code** — a new or changed target/script updates `AGENTS.md`, `README.md`,
   `docs/setup-guide.md`, the skill (`SKILL.md` + the matching reference) and, for behaviour
-  the agent should get right, an eval in `.claude/skills/stackisle/evals/evals.json`.
+  the agent should get right, an eval in `.claude/skills/stackisle/evals/evals.json`
+  (see "Testing the agent docs" below).
+
+## Testing the agent docs (evals)
+
+`.claude/skills/stackisle/evals/` tests whether these docs steer an agent correctly: realistic
+prompts with expectations, answered by fresh read-only sessions **with** and **without** the
+docs, graded by a separate session. Like other tests, **the user runs them**:
+
+```bash
+EVAL_OUT=stackisle-evals-result/before bash .claude/skills/stackisle/evals/run-evals.sh   # before the change
+EVAL_OUT=stackisle-evals-result/after  bash .claude/skills/stackisle/evals/run-evals.sh   # after it
+```
+
+When you change agent docs or add a feature: hand the user the *before* command first, make
+the change plus a new or adjusted eval (it should pass with the docs and fail without), then
+the *after* command. Compare the scorecards — no regressions, no-trigger evals still clean —
+and put both totals in the pull request. Never grade your own answers in your own session.
+How to read a scorecard: `.claude/skills/stackisle/evals/README.md`.
 
 ## Reference docs — read before answering, do not guess
 

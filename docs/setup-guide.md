@@ -6,9 +6,9 @@ what to run, what each step does, how to check it and how to undo it.
 > Plain `make` runs steps 3–12 in one go. This guide runs them one at a time,
 > so you can see and verify every piece.
 >
-> Written from a Linux run. A few check commands are Linux-only (`ss`, `getent`,
-> `ls --time-style`, `apt`); for the macOS equivalents, see the table in
-> [session-handoff.md](session-handoff.md#macos-test-checklist).
+> Written from a Linux run. A few check commands are Linux-only; on macOS use:
+> `ss -ltnp` → `lsof -nP -iTCP -sTCP:LISTEN` · `getent hosts <name>` →
+> `dscacheutil -q host -a name <name>` · `ls --time-style=…` → `ls -lT` · `apt` → `brew`.
 >
 > **URLs, ports and the test page shown here are the `.env` defaults.** Scripts never
 > hardcode them; they build every URL from `.env` (`LOCAL_HOSTNAME`, `*_PORT`,
@@ -64,7 +64,14 @@ INSTALL_DIR="./sdk"   # The path you want to install
 | `INSTALL_DIR/nginx/conf.d/` | generated nginx server blocks |
 | `INSTALL_DIR/dispatcher/src/` | dispatcher vhost/farm config (seeded from the SDK) |
 | `INSTALL_DIR/dispatcher/docker/image.env` | dispatcher image + SDK path, read by compose |
-| `INSTALL_DIR/dispatcher/cache/` | cache used by `make dispatcher-validate` |
+| `INSTALL_DIR/dispatcher/cache/` | used only by `make dispatcher-validate` — **not** the live cache |
+| Docker volume `aem-dispatcher-cache` | the **live** dispatcher cache (docroot `/mnt/var/www/html` in the container) — see Step 10 |
+
+Optional third path: `DISPATCHER_SRC_DIR`. Leave it blank to use
+`INSTALL_DIR/dispatcher/src` (seeded from the SDK), or point it at an existing
+`dispatcher/src` in your own AEM project repo, so dispatcher changes are version-controlled.
+That folder must already exist; it is never seeded, modified or deleted by the scripts.
+After changing it run `make dispatcher`, then restart the dispatcher.
 
 Set them with a command, or edit `.env` by hand; the result is the same:
 
@@ -348,6 +355,27 @@ immutable on AEMaaCS (*DO NOT EDIT*). For per-domain config, edit
 `conf.dispatcher.d/virtualhosts/virtualhosts.any` and add your own vhost in
 `conf.d/available_vhosts/` + `enabled_vhosts/`.
 
+### See and purge what the dispatcher cached
+
+The live cache is in the Docker volume `aem-dispatcher-cache`, not in a host folder.
+On macOS and Windows that volume is inside Docker's VM, so you won't find it in Finder or Explorer.
+
+```bash
+docker exec aem-dispatcher find /mnt/var/www/html -type f | sort   # list cached files
+make dispatcher-flush                                             # purge everything (incl. .stat files)
+make dispatcher-flush CACHE_PATH=/content/wknd/us/en              # one page + its renditions
+```
+
+A cached file's path is the request URL: `/mnt/var/www/html/content/wknd/us/en.html`
+↔ `/content/wknd/us/en.html`. The flush prints how many files it removed and how
+many are left. It needs the container running and doesn't restart anything.
+`CACHE_PATH` must start with `/` and can't contain `..`.
+
+Locally there is no replication flush agent, so **publishing a page does not
+invalidate the cache**. If the site still shows the old page, flush it.
+
+**Undo (flush):** nothing to restore — the next request refetches the page from Publish.
+
 **Undo:** `make stop-dispatcher`
 
 ---
@@ -392,6 +420,7 @@ the start page.
 | `make restart` / `make restart-aem` | stop, then start (won't start if stop didn't finish) |
 | `make logs-author` / `logs-publish` / `logs-dispatcher` / `logs-nginx` | follow logs |
 | `make reload-nginx` | test and hot-reload nginx after `make nginx` |
+| `make dispatcher-flush` | purge the dispatcher cache; `CACHE_PATH=/content/...` purges one page/subtree |
 | `make help` | all targets |
 
 ### Stopping AEM is always graceful
@@ -408,8 +437,23 @@ default, means no limit.
 
 ```bash
 # .env — append to CUSTOM_DOMAINS
-make certs nginx hosts reload-nginx
+make certs nginx hosts reload-nginx   # certs regenerate because the domains changed; hosts needs sudo
+make smoke                            # the new "Site <domain>" line should be 200
 ```
+
+### Changing a port
+
+AEM is found by its port-named jar (`aem-publish-p4503.jar`), so **stop before you
+edit the port**, otherwise the stop can't find the running instance.
+
+```bash
+make stop
+# .env — change AEM_AUTHOR_PORT / AEM_PUBLISH_PORT / DISPATCHER_PORT / NGINX_*_PORT
+make instances      # AEM ports only: adds the jar for the new port next to crx-quickstart/
+make start
+make smoke
+```
+The old jar stays in the instance folder; delete it once the new port works.
 
 ---
 
@@ -431,7 +475,7 @@ make certs nginx hosts reload-nginx
 4. removes the instances, unpacked SDK, cert, nginx conf and image reference;
 5. removes `dispatcher/src` only if it's unmodified.
 
-It keeps the SDK zip, `.env` and the scripts. System packages (Java, Docker
+It keeps the SDK zip, `.env`, the scripts and a custom `DISPATCHER_SRC_DIR`. System packages (Java, Docker
 group, mkcert) are not removed; it prints the commands for that.
 
 ---
@@ -449,3 +493,6 @@ group, mkcert) are not removed; it prints the commands for that.
 | Dispatcher ignores `src` | Adobe's config hook not mounted | compose mirrors `docker_run.sh` |
 | Dispatcher tools open a separate terminal window | makeself spawns an xterm without a TTY | extractor runs with `--nox11 --quiet` |
 | `ssl_certificate /etc/nginx/...` looks wrong | container path, not a host path | explained in each generated file |
+| Site shows an old page after publishing | dispatcher cache; no flush agent locally | `make dispatcher-flush` (or `CACHE_PATH=/content/...`) |
+| Can't find the dispatcher cache on disk | it's a Docker volume, not `INSTALL_DIR/dispatcher/cache` | `docker exec aem-dispatcher find /mnt/var/www/html -type f` |
+| AEM won't stop after changing its port in `.env` | stop looks for the jar named after the new port | change ports only after `make stop` |

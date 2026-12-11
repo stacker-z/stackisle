@@ -2,6 +2,7 @@
 
 > Loaded by the stackisle skill when the user wants to understand, modify, or
 > debug a script in `scripts/`, `update-etc-hosts.sh`, or the `Makefile`.
+> The user runs every command (see AGENTS.md, Working agreement).
 
 ---
 
@@ -25,7 +26,7 @@ its own (`bash scripts/NN-*.sh`) from any directory.
 | `.env` loading | `set -a; source .env` — quoted values OK. Empty `JAVA_HOME` is unset; a set one is prepended to `PATH` |
 | Defaults | `CUSTOM_DOMAINS`, ports, run modes, `AEM_JVM_OPTS`, `DISPATCHER_PORT=9999`, `CERT_NAME=server`, `JAVA_REQUIRED=21`, `HEALTH_TIMEOUT=900`, `AEM_STOP_TIMEOUT=0` (no limit — stop waits until AEM has exited), `SDK_DIR=./sdk`, `INSTALL_DIR=./sdk` |
 | `JAVA_HOME` | Blank → `java` on PATH; set → prepended to `PATH`. No auto-detection — `00` fails with a hint if the version is below `JAVA_REQUIRED` |
-| Paths | Only `SDK_DIR` and `INSTALL_DIR` come from `.env` (made absolute by `abs_path`: relative → project root, `~` → `$HOME`). Derived, not configurable: `AUTHOR_DIR` `PUBLISH_DIR` `DISPATCHER_DIR` `DISPATCHER_SRC_DIR` `CERTS_DIR` `NGINX_CONF_DIR` (all under `INSTALL_DIR`). Exported for compose; `$INSTALL_PATH_VARS` lists them |
+| Paths | Only `SDK_DIR` and `INSTALL_DIR` come from `.env` (made absolute by `abs_path`: relative → project root, `~` → `$HOME`). Derived, not configurable: `AUTHOR_DIR` `PUBLISH_DIR` `DISPATCHER_DIR` `CERTS_DIR` `NGINX_CONF_DIR` (all under `INSTALL_DIR`). `DISPATCHER_SRC_DIR` is derived (`DISPATCHER_DIR/src`) unless set in `.env` to an existing checkout (never created, seeded or deleted by the scripts). Exported for compose; `$INSTALL_PATH_VARS` lists them |
 | `rel <path>` | Shortens a path for messages (relative when inside the project) |
 | URLs | From `.env` only: `LOCAL_HOSTNAME`, `HOSTS_IP` (+ `HOSTS_IP_RE`), `SMOKE_PATH`, `AEM_LOGIN_PATH`, `AEM_ADMIN_USER/PASSWORD`, `WKND_REPO`. Derived: `AUTHOR_URL`, `PUBLISH_URL`, `DISPATCHER_URL`, `HTTPS_SUFFIX`, `site_url <domain>`, `FIRST_DOMAIN`. `HOSTS_FILE` per OS. **Never hardcode a host, IP, port or path in a script** |
 | `CERT_FILE` / `KEY_FILE` | `${CERTS_DIR}/${CERT_NAME}.crt` / `.key` |
@@ -35,7 +36,8 @@ its own (`bash scripts/NN-*.sh`) from any directory.
 | `OS` / `as_root` | `mac`/`linux`/`windows`; `as_root` = sudo except Git Bash/root |
 | `port_open <port> [host]` | Pure-bash `/dev/tcp` probe (no lsof) |
 | `http_code <curl args>` | Prints status, `000` if unreachable |
-| `java_major` | Handles `1.8` and `21.0.x` formats || `sdk_zip` `sdk_dir` `quickstart_jar` `dispatcher_tools_sh` `dispatcher_sdk_dir` | Globs under `SDK_DIR` (`find -L`, follows symlinks) — never hardcode versions |
+| `java_major` | Handles `1.8` and `21.0.x` formats |
+| `sdk_zip` `sdk_dir` `quickstart_jar` `dispatcher_tools_sh` `dispatcher_sdk_dir` | Globs under `SDK_DIR` (`find -L`, follows symlinks) — never hardcode versions |
 | `author_jar` `publish_jar` | `${AUTHOR_DIR}/aem-author-p<port>.jar` etc. |
 | `find_java_pid <jar>` | PID of a running `java … -jar <jar's basename>` anywhere on the machine, not tied to `INSTALL_DIR` |
 | `proc_cwd <pid>` | Working directory of a PID — `/proc/<pid>/cwd` on Linux, `lsof`'s `cwd` fd entry on macOS |
@@ -90,7 +92,7 @@ Deletes previously generated files (marker line), then writes:
 
 Paths are **container** paths — `docker-compose.yml` mounts `${INSTALL_DIR}/certs` and
 `${INSTALL_DIR}/nginx/conf.d`; each file carries `# host: …` comments. Other stacks may add
-their own files there with their own marker (e.g. Magento's `zz-magento-*.conf`) — 05 only
+their own files there with their own marker (e.g. `zz-<stack>-*.conf`) — 05 only
 deletes files carrying its own marker.
 
 ## 06-start-aem.sh `[start|stop|status] [author|publish|all]`
@@ -112,7 +114,7 @@ waiting (trap), never AEM. It **never** sends SIGKILL — a hard kill mid-shutdo
 repository/indexes. If a limit is set (CI) and reached, it exits non-zero, so `make restart` and
 `make uninstall` stop instead of starting again or deleting repositories under a running AEM.
 
-## 07-start-dispatcher.sh `[start|stop]`
+## 07-start-dispatcher.sh `[start|stop|flush [<path>]]`
 Checks image + `INSTALL_DIR/dispatcher/src`, refuses if `DISPATCHER_PORT` is held by a
 non-dispatcher process, then `compose up -d dispatcher`.
 The compose service mirrors the SDK's `bin/docker_run.sh`: same env (`AEM_HOST`, `AEM_PORT`,
@@ -122,6 +124,13 @@ same mounts — `src` → `/mnt/dev/src`, SDK `lib/` → `/usr/lib/dispatcher-sd
 applies `/mnt/dev/src`; without it the container runs only its built-in defaults.** Cache lives
 in the named volume `aem-dispatcher-cache`. `extra_hosts: host.docker.internal:host-gateway`
 makes the Publish connection work on Linux.
+
+`flush [<path>]` (`make dispatcher-flush [CACHE_PATH=...]`) purges cached files inside the running
+container's docroot (`$DOCROOT`, default `/mnt/var/www/html`, on the `aem-dispatcher-cache` volume).
+No path = everything, `.stat` files included; a path such as `/content/wknd/us/en` removes that
+entry and its renditions (`en/`, `en.html`, `en.model.json`, ...). The path must start with `/` and
+must not contain `..`. It reports files removed / left. Only cached copies go — the next request
+refetches from Publish; no restart needed. Fails if the container is not running.
 
 ## 08-start-nginx.sh `[start|stop|reload]`
 Checks cert + conf, port 80/443 free, starts dispatcher (nginx resolves
@@ -138,7 +147,7 @@ dispatcher `localhost:9999` answers (not 000/5xx) · every
 1. Graceful AEM stop — **aborts** (removes nothing) if AEM is still shutting down.
 2. Validator cache (via the dispatcher image if root-owned) — before images are removed.
 3. `compose down --rmi all --volumes`, removes `aem-local-net`.
-4. Hosts lines tagged `# stackisle` (Magento's `# stackisle-magento` untouched).
+4. Hosts lines tagged `# stackisle` (other stacks' `# stackisle-<stack>` lines untouched).
 5. Instances, unpacked SDK, `server.crt/.key`, 05-marked nginx conf, image ref, dispatcher log.
 6. `dispatcher/src` only if identical to the SDK default.
 
@@ -185,4 +194,5 @@ flushes DNS. `remove` deletes only tagged lines. Windows path:
   `docker_run.sh` bind-mounts `${PWD}/cache`; the folder is pre-created as the user so Docker
   doesn't create it root-owned. `uninstall` removes it (via the dispatcher image if files are root-owned).
 - Extension: `-include mk/*.mk`. Add `mk/<stack>.mk` with `##` comments; hook into
-  the main flow with e.g. `all: magento-start`. See `mk/README.md`.
+  the main flow with e.g. `all: <stack>-start`. See `mk/README.md`.
+- `dispatcher-flush` calls `07-start-dispatcher.sh flush "$(CACHE_PATH)"` (empty = whole cache).

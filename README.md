@@ -227,8 +227,15 @@ core `Makefile` needed.
 
 Agent instructions live in [`AGENTS.md`](./AGENTS.md) — read by Codex, Cursor, Copilot and
 other agents; [`CLAUDE.md`](./CLAUDE.md) imports it for Claude Code. The project skill in
-`.claude/skills/stackisle/` adds task recipes and reference docs, with behaviour tests in
-`.claude/skills/stackisle/evals/evals.json`. Agents guide — you run every command.
+`.claude/skills/stackisle/` adds task recipes and reference docs. Agents guide — you run
+every command.
+
+Whether the agent docs actually work is tested by evals: realistic prompts answered with and
+without the docs, then graded:
+```bash
+bash .claude/skills/stackisle/evals/run-evals.sh        # needs the claude CLI + jq
+```
+See [`.claude/skills/stackisle/evals/README.md`](.claude/skills/stackisle/evals/README.md).
 
 ## Contributing
 

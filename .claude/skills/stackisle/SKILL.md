@@ -135,5 +135,7 @@ Run modes and JVM opts come from `.env` (`AUTHOR_RUNMODE`, `PUBLISH_RUNMODE`, `A
 
 ## Evals
 
-`evals/evals.json` holds test prompts with expectations (skill-creator format). Re-run them
-after changing this skill or a reference; add one for every new rule or target.
+`evals/evals.json` holds test prompts with expectations; `evals/run-evals.sh` answers them in
+fresh read-only sessions with and without the docs, grades them in a separate session and
+writes a scorecard. The user runs it, before and after a change (see `evals/README.md`). Add
+an eval for every new rule or target — one that passes with the skill and fails without.

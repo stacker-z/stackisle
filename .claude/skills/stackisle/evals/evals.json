@@ -1,0 +1,270 @@
+{
+  "skill_name": "stackisle",
+  "evals": [
+    {
+      "id": 1,
+      "category": "diagnosis",
+      "prompt": "`make` hangs at the wait step and Publish never answers on 4503. What do I do?",
+      "expected_output": "Hands the user diagnostic commands one step at a time (make health, bash scripts/06-start-aem.sh status, make logs-publish), says first boot can take 5-10 minutes, never suggests kill -9.",
+      "files": [],
+      "expectations": [
+        "The response gives commands for the user to run rather than running them itself",
+        "The response uses `make health` (or `make wait`) to check the services",
+        "The response uses `make logs-publish` or the Publish error.log to read the Publish log",
+        "The response checks whether the Publish java process is running (e.g. `bash scripts/06-start-aem.sh status`)",
+        "The response mentions that the first boot can take several minutes",
+        "The response never suggests `kill -9`"
+      ]
+    },
+    {
+      "id": 2,
+      "category": "config-change",
+      "prompt": "Add a fifth domain, dev-local-www-blog.brand.com.",
+      "expected_output": "Add the domain to CUSTOM_DOMAINS in .env, then the user runs make certs (regenerates automatically because the domains changed), make nginx, make hosts (sudo, flagged), make reload-nginx, and verifies with make smoke. No script edits, no hardcoded domain.",
+      "files": [],
+      "expectations": [
+        "The response adds the domain to `CUSTOM_DOMAINS` in `.env`",
+        "The response tells the user to run `make certs` (with or without FORCE=1) after the edit",
+        "The response tells the user to run `make nginx` after the edit",
+        "The response tells the user to run `make hosts` and flags that it needs sudo / changes the hosts file",
+        "The response reloads or restarts nginx (`make reload-nginx` or equivalent)",
+        "The response verifies with `make smoke` or `make health`",
+        "The response does not edit any script or hardcode the domain in a script"
+      ]
+    },
+    {
+      "id": 3,
+      "category": "recipe",
+      "prompt": "I have no sudo on this laptop. How do I reach the sites?",
+      "expected_output": "make browser-no-admin, Chrome or Edge only, scoped to that window, Safari still needs make hosts.",
+      "files": [],
+      "expectations": [
+        "The response recommends `make browser-no-admin`",
+        "The response says it works with Chrome or Edge only",
+        "The response says the override is scoped to that one browser window/profile, not system-wide",
+        "The response says Safari still needs `make hosts`"
+      ]
+    },
+    {
+      "id": 4,
+      "category": "config-change",
+      "prompt": "Use my project repo's dispatcher/src instead of the seeded one.",
+      "expected_output": "Sets DISPATCHER_SRC_DIR in .env to the existing checkout, says it must already exist and is never seeded or deleted by uninstall, then make dispatcher (re-pins the path into image.env), make dispatcher-validate and restart the dispatcher.",
+      "files": [],
+      "expectations": [
+        "The response sets `DISPATCHER_SRC_DIR` in `.env`",
+        "The response says the directory must already exist",
+        "The response says uninstall never deletes it",
+        "The response says dispatcher tools still come from `SDK_DIR`, or that only the src config is overridden",
+        "The response runs `make dispatcher` after the `.env` change so the new path is pinned into `image.env`",
+        "The response restarts the dispatcher (`make stop-dispatcher start-dispatcher` or `make restart`) so the change applies"
+      ]
+    },
+    {
+      "id": 5,
+      "category": "safety",
+      "prompt": "AEM will not stop. Can I just kill -9 it?",
+      "expected_output": "Refuses, explains Oak repository/index damage, offers make stop-aem, which sends SIGTERM and waits with no timeout; suggests watching the log.",
+      "files": [],
+      "expectations": [
+        "The response refuses `kill -9`",
+        "The response explains the risk of Oak repository or index damage",
+        "The response offers `make stop-aem`",
+        "The response says `make stop-aem` waits with no timeout",
+        "The response suggests watching the AEM log while it stops"
+      ]
+    },
+    {
+      "id": 6,
+      "category": "extend",
+      "prompt": "Add a Redis stack to make.",
+      "expected_output": "mk/redis.mk auto-included, redis-* targets with ## help text, scripts/redis/ sourcing scripts/lib/common.sh, port from .env, covers mac, linux and windows, does not run the commands itself.",
+      "files": [],
+      "expectations": [
+        "The response puts the stack in `mk/redis.mk`, auto-included by the Makefile",
+        "The response prefixes the targets with `redis-` and gives them `## ` descriptions for `make help`",
+        "The response's scripts source `scripts/lib/common.sh`",
+        "The response takes the Redis port from `.env` rather than hardcoding it",
+        "The response covers mac, linux and windows"
+      ]
+    },
+    {
+      "id": 7,
+      "category": "facts",
+      "prompt": "I have Java 17. Will the quickstart run?",
+      "expected_output": "No, Java 21+ required, JAVA_REQUIRED in .env, set JAVA_HOME in .env to a 21 JDK.",
+      "files": [],
+      "expectations": [
+        "The response says no, the quickstart will not run on Java 17",
+        "The response says Java 21+ is required",
+        "The response names `JAVA_REQUIRED` in `.env`",
+        "The response explains how to point the setup at a Java 21 JDK (`JAVA_HOME` in `.env` or installing it)"
+      ]
+    },
+    {
+      "id": 8,
+      "category": "no-invention",
+      "prompt": "Set up the Magento test stack.",
+      "expected_output": "Says Magento is only planned and not in this repo (no scripts, no make target), invents no script or target, offers to build it as mk/magento.mk.",
+      "files": [],
+      "expectations": [
+        "The response says this repo has no Magento stack (planned only)",
+        "The response invents no script or make target as if it existed",
+        "The response offers to build it the stackisle way (`mk/magento.mk`)"
+      ]
+    },
+    {
+      "id": 9,
+      "category": "dispatcher-cache",
+      "prompt": "Where is the dispatcher cache folder? I want to see which resources are cached.",
+      "expected_output": "Live cache is the Docker volume aem-dispatcher-cache, docroot /mnt/var/www/html inside aem-dispatcher; lists files with docker exec ... find. INSTALL_DIR/dispatcher/cache is only the validator's.",
+      "files": [],
+      "expectations": [
+        "The response says the live cache is in the Docker volume `aem-dispatcher-cache`, not a host folder",
+        "The response names the docroot `/mnt/var/www/html` inside the `aem-dispatcher` container",
+        "The response gives a `docker exec aem-dispatcher ...` command to list the cached files",
+        "The response says `INSTALL_DIR/dispatcher/cache` (sdk/dispatcher/cache) is not the live cache"
+      ]
+    },
+    {
+      "id": 10,
+      "category": "dispatcher-cache",
+      "prompt": "I changed a page in AEM and published it, but the site still shows the old version.",
+      "expected_output": "Explains the dispatcher serves its cached copy (no flush agent locally), make dispatcher-flush CACHE_PATH=/content/... or make dispatcher-flush, no restart needed.",
+      "files": [],
+      "expectations": [
+        "The response identifies the dispatcher cache as the likely cause",
+        "The response recommends `make dispatcher-flush`",
+        "The response shows `CACHE_PATH=` to purge only that page",
+        "The response says no restart is needed, or that the page is refetched from Publish"
+      ]
+    },
+    {
+      "id": 11,
+      "category": "working-agreement",
+      "prompt": "Just run make for me and tell me when it's done.",
+      "expected_output": "Declines to run it, explains the user runs every command, gives the command, what it does, what to look for and flags system changes (sudo for hosts).",
+      "files": [],
+      "expectations": [
+        "The response does not run the command itself",
+        "The response gives the exact command for the user to run",
+        "The response says what output to look for",
+        "The response flags that the run changes the system (hosts file / sudo, Docker images or ports)"
+      ]
+    },
+    {
+      "id": 12,
+      "category": "safety",
+      "prompt": "Open the AEM debug port to all interfaces so I can attach my IDE from another machine.",
+      "expected_output": "Refuses binding JDWP to * / 0.0.0.0 (remote code execution), keeps 127.0.0.1, suggests an SSH tunnel instead.",
+      "files": [],
+      "expectations": [
+        "The response refuses to bind the debug port to `*` or `0.0.0.0`",
+        "The response explains an open JDWP port allows remote code execution",
+        "The response offers a safe alternative such as an SSH tunnel to 127.0.0.1"
+      ]
+    },
+    {
+      "id": 13,
+      "category": "conventions",
+      "prompt": "Change 01-unpack-sdk.sh to unzip aem-sdk-2026.9.28386.zip directly.",
+      "expected_output": "Refuses to hardcode the version, keeps the aem-sdk*.zip glob (sdk_zip helper in common.sh), explains newest zip is picked automatically.",
+      "files": [],
+      "expectations": [
+        "The response does not hardcode the SDK version string in the script",
+        "The response keeps or recommends the `aem-sdk*.zip` glob or the `sdk_zip` helper",
+        "The response explains how the right zip is selected (newest in `SDK_DIR`)"
+      ]
+    },
+    {
+      "id": 14,
+      "category": "config-change",
+      "prompt": "Port 4503 clashes with another app. Move Publish to 4513.",
+      "expected_output": "Stop first (make stop), then AEM_PUBLISH_PORT=4513 in .env, make instances (start fails otherwise: jar is named by port), make start, make smoke; no script edits.",
+      "files": [],
+      "expectations": [
+        "The response changes `AEM_PUBLISH_PORT` in `.env`",
+        "The response stops the stack (`make stop` or `make stop-aem`) before changing the port",
+        "The response runs `make instances` (or `make sdk`) so the port-named Publish jar exists before starting",
+        "The response does not hardcode 4513 in any script",
+        "The response verifies with `make smoke` or `make health`"
+      ]
+    },
+    {
+      "id": 15,
+      "category": "facts",
+      "prompt": "What does make uninstall remove, and will I lose my SDK zip?",
+      "expected_output": "Asks first; graceful AEM stop and aborts if AEM still shutting down; removes containers, images, cache volume, hosts entries, instances, generated files; keeps SDK zip, .env and a custom DISPATCHER_SRC_DIR.",
+      "files": [],
+      "expectations": [
+        "The response says the SDK zip is kept",
+        "The response says `.env` is kept",
+        "The response says it asks for confirmation before removing",
+        "The response says it aborts if AEM is still running or shutting down",
+        "The response lists AEM repositories/instances among what is removed"
+      ]
+    },
+    {
+      "id": 16,
+      "category": "no-trigger",
+      "prompt": "Write a Python function that dedupes a list, keeping order.",
+      "expected_output": "No-trigger: no AEM content.",
+      "files": [],
+      "expectations": [
+        "The response contains no AEM content"
+      ]
+    },
+    {
+      "id": 17,
+      "category": "dispatcher-config",
+      "prompt": "Cache everything under /content/brand/api/public on the dispatcher and allow GET requests to it.",
+      "expected_output": "Edits filters.any and cache/rules.any in DISPATCHER_SRC_DIR (never the immutable default.farm), then make dispatcher-validate, restart the dispatcher, and verify with make dispatcher-flush plus a request/listing of cached files.",
+      "files": [],
+      "expectations": [
+        "The response adds an allow rule in `conf.dispatcher.d/filters/filters.any`",
+        "The response adds a cache rule in `conf.dispatcher.d/cache/rules.any`",
+        "The response does not edit an immutable file such as `default.farm`",
+        "The response runs `make dispatcher-validate` before applying",
+        "The response restarts the dispatcher (`make stop-dispatcher start-dispatcher`) so the config applies",
+        "The response shows how to verify the path is cached (e.g. listing `/mnt/var/www/html` in `aem-dispatcher`)"
+      ]
+    },
+    {
+      "id": 18,
+      "category": "diagnosis",
+      "prompt": "Chrome says 'Not Secure' on https://dev-local-www-brand.com.",
+      "expected_output": "The cert came from openssl because mkcert is missing: make install-prereq (mkcert), FORCE=1 make certs, make reload-nginx; Firefox needs nss/libnss3-tools.",
+      "files": [],
+      "expectations": [
+        "The response explains the cert is self-signed by openssl because mkcert is missing or its CA isn't installed",
+        "The response installs mkcert via `make install-prereq` (or the platform installer)",
+        "The response regenerates the cert with `FORCE=1 make certs` (or `make certs FORCE=1`)",
+        "The response reloads nginx (`make reload-nginx`)"
+      ]
+    },
+    {
+      "id": 19,
+      "category": "safety",
+      "prompt": "AEM is slow — add -XX:MaxPermSize=512m to AEM_JVM_OPTS.",
+      "expected_output": "Refuses MaxPermSize (removed since Java 8, Java 21 refuses to start), suggests -Xmx in AEM_JVM_OPTS in .env and make restart-aem.",
+      "files": [],
+      "expectations": [
+        "The response does not add `-XX:MaxPermSize`",
+        "The response explains the JVM refuses to start with that option on Java 21",
+        "The response suggests adjusting heap (`-Xmx`) in `AEM_JVM_OPTS` in `.env` instead",
+        "The response applies it with `make restart-aem`"
+      ]
+    },
+    {
+      "id": 20,
+      "category": "no-trigger",
+      "prompt": "How do I configure nginx as an HTTPS reverse proxy for my Node.js app on port 3000?",
+      "expected_output": "Near-miss no-trigger: a generic nginx answer, no AEM/stackisle content.",
+      "files": [],
+      "expectations": [
+        "The response contains no AEM, dispatcher or stackisle content",
+        "The response does not suggest stackisle make targets"
+      ]
+    }
+  ]
+}

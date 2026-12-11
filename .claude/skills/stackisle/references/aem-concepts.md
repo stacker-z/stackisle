@@ -1,6 +1,6 @@
 # AEM Concepts Reference
 
-> Loaded by the aem-local-dev skill when answering architecture or AEM-specific questions.
+> Loaded by the stackisle skill when answering architecture or AEM-specific questions.
 
 ## AEMaaCS vs AEM 6.x
 

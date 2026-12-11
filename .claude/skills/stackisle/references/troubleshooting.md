@@ -3,7 +3,7 @@
 > Loaded by the stackisle skill when the user reports an error or something
 > isn't working. Work through the relevant section top to bottom.
 > **The user runs every command** — give the command and what to look for,
-> then wait for the pasted output (see CLAUDE.md, Working agreement).
+> then wait for the pasted output (see AGENTS.md, Working agreement).
 >
 > Paths below assume the defaults `SDK_DIR="./sdk"` and `INSTALL_DIR="./sdk"`.
 > `make paths` shows the real locations.
@@ -81,7 +81,21 @@ grep -oE 'adobe/[a-z-]+/dispatcher-publish[^ "]*' sdk/dispatcher-sdk-*/bin/docke
 ### Dispatcher ignores my `dispatcher/src` changes
 The config is applied at container start by Adobe's `import_sdk_config.sh` hook.
 `docker-compose.yml` mounts it, mirroring `bin/docker_run.sh`. After editing
-`sdk/dispatcher/src`: `make dispatcher-validate`, then `make stop-dispatcher start-dispatcher`.
+`DISPATCHER_SRC_DIR` (default `sdk/dispatcher/src`): `make dispatcher-validate`, then
+`make stop-dispatcher start-dispatcher`. If you changed `DISPATCHER_SRC_DIR` itself in `.env`,
+run `make dispatcher` first so `image.env` picks up the new path. Still serving old pages?
+That's the cache — see the next entry.
+
+### Page changed in AEM, but the site still shows the old version
+The dispatcher serves its cached copy. Locally there is no replication flush agent, so
+activating a page does not invalidate the cache.
+```bash
+docker exec aem-dispatcher find /mnt/var/www/html -type f | sort   # what is cached
+make dispatcher-flush CACHE_PATH=/content/<site>/<page>           # one page + renditions
+make dispatcher-flush                                             # everything
+```
+Still old after a flush → the page isn't published, or the browser cached it (hard reload).
+`Dispatcher is not running` from the flush → `make start-dispatcher`.
 
 ### `aem-dispatcher` container exiting / restarting
 ```bash

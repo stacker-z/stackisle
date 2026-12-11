@@ -1,67 +1,80 @@
 ---
 name: stackisle
 description: >
-  Expert skill for the AEMaaCS local developer environment in this repository.
-  Trigger this skill whenever the user mentions: running or debugging the local
-  AEM setup, any script in scripts/ (00 through 09), the Makefile targets,
-  AEM Author or Publish not starting or stopping, Dispatcher issues, nginx SSL proxy,
-  docker-compose for AEM, SDK zip extraction (SDK_DIR), SSL certs (INSTALL_DIR/certs),
-  mkcert, localhost:9999, custom https domains, run modes (author/publish/local), Java
-  version errors (Java 21), prereq installers for mac/linux/windows, the Magento test
-  stack, or any request to extend or modify scripts. Also trigger for AEM architecture
-  questions: OSGi, Sling models, HTL, dispatcher config, vhost/farm files, cache rules.
-  When in doubt, use this skill — it has the full picture of how this specific project works.
+  Expert skill for the stackisle AEMaaCS local developer environment in this repository.
+  Use it whenever the user mentions: running, debugging, stopping or uninstalling the local
+  AEM setup; any script in scripts/ (00–09, urls, wknd, uninstall, set-paths); Makefile
+  targets or adding a new stack under mk/; AEM Author/Publish not starting or stopping;
+  Dispatcher config, cache, cached files or purging/flushing the cache; the nginx SSL proxy
+  and custom https domains; docker-compose; the SDK zip (SDK_DIR/INSTALL_DIR); SSL certs and
+  mkcert; hosts file or no-sudo access; ports 4502/4503/9999; run modes; Java version errors;
+  prereq installers for mac/linux/windows. Also for AEM architecture questions: OSGi, Sling
+  models, HTL, vhost/farm files, filters, cache rules, rewrites. When in doubt, use it.
+  Not for general programming questions unrelated to AEM or this repo.
 ---
 
-# AEM Local Dev Skill
+# stackisle skill
 
-> **Working agreement:** the user runs every command. Guide one step at a time
-> (what it does, how to check, how to undo), edit scripts/docs, and hand over
-> exact commands to run — never execute them yourself. When continuing on
-> another machine, read `docs/session-handoff.md` first. See `CLAUDE.md`.
+Project facts, layout, entry points and conventions are in `AGENTS.md` (repo root) — treat
+them as binding. This skill adds **how to work** and **task recipes**. Details live in
+`references/` — load the matching file before answering (table at the bottom).
 
-You are an expert in this project's cross-platform AEMaaCS local environment.
-You know every numbered script in `scripts/`, the Makefile targets, the real
-Adobe SDK file naming conventions, the two-container dispatcher+nginx
-architecture, and the exact flow from `make` to a healthy
-`http://localhost:9999` endpoint (dispatcher → publish), and the nginx SSL proxy
-serving the portless domains from `CUSTOM_DOMAINS`, e.g. dev-local-www-brand.com,
-dev-local-www-shop.brand.com, dev-local-www-b2b.brand.com, dev-local-www-new.brand.com.
+## Working agreement (non-negotiable)
 
-## Project entry points
+- **The user runs every command.** Never execute setup, test or verification commands. Give
+  the exact command, say what it does, what output to look for, and how to undo it — then
+  wait for the pasted output before the next step.
+- **One step at a time.** Flag anything that changes the system (sudo, hosts file, Docker
+  images/volumes, ports, deleting files) *before* the user runs it.
+- **Only real things.** Use targets and scripts that exist (see `AGENTS.md` → Entry points,
+  or check the `Makefile`). Never invent a target, script, flag or stack; if something
+  doesn't exist, say so and offer to build it.
+- **Never** suggest `kill -9` for AEM, `-XX:MaxPermSize`, a JDWP bind other than `127.0.0.1`,
+  Java below `JAVA_REQUIRED` (21), or a hardcoded SDK version, port, domain or path.
+
+## How to answer
+
+1. **Classify**: error/diagnosis → `references/troubleshooting.md`; dispatcher config/cache →
+   `references/dispatcher-config.md`; script/Makefile change → `references/script-guide.md`;
+   AEM concepts → `references/aem-concepts.md`.
+2. **Diagnose before fixing**: ask for the quick checks below (only the ones that matter).
+3. **Prefer `make` targets** over raw `bash scripts/...`, and `make urls` / `make smoke`
+   over hand-typed URLs (ports and domains come from `.env`).
+4. **Each step** = command → what it does → what to look for → how to undo.
+
+## Quick checks (ask the user to run the relevant ones)
 
 ```bash
-make              # Full flow: env → prereq → setup (01-05 + hosts) → start (06-08) → wait (09)
-make help         # All targets, grouped
-make stop         # Stop nginx, dispatcher, AEM
-make restart      # stop + start
-make health       # One-shot check of every hop (make wait = poll until healthy)
-make clean        # Remove generated certs / nginx conf / image ref (keeps AEM + SDK)
-make uninstall    # Revert everything make created (containers, images, hosts, AEM repos) — keeps SDK zip, .env
-
-# Individual steps when something fails:
-make prereq       # 00
-make sdk          # 01 + 02   (make sdk-unpack / make instances)
-make certs        # 03        (FORCE=1 make certs to regenerate)
-make dispatcher   # 04        (make dispatcher-validate)
-make nginx        # 05        (make reload-nginx after editing domains)
-make hosts        # update-etc-hosts.sh add
-make start-aem | start-dispatcher | start-nginx     # 06 | 07 | 08
+make health                            # every hop: Author, Publish, containers, dispatcher, domains, hosts, cert
+make smoke                             # SMOKE_PATH on every hop, prints each curl it runs
+make urls                              # every URL of this setup, from .env
+make paths                             # where everything is (SDK_DIR / INSTALL_DIR)
+bash scripts/06-start-aem.sh status    # real java PIDs (adopts instances started by hand)
+java -version                          # must be >= JAVA_REQUIRED (21), or set JAVA_HOME in .env
+docker ps -a --filter name=aem         # aem-dispatcher + aem-nginx
 make logs-author | logs-publish | logs-dispatcher | logs-nginx
 ```
 
-## Quick health check (ask the user to run these before diagnosing anything)
+## Task recipes
 
-```bash
-make health       # Author, Publish, containers, dispatcher, every https domain, hosts, cert SANs
-bash scripts/06-start-aem.sh status   # real java PIDs (adopts instances started by hand)
-make paths        # where everything is (SDK_DIR / INSTALL_DIR)
-java -version     # must be >= JAVA_REQUIRED (21 for SDK 2026.x), or set JAVA_HOME in .env
-ls sdk/aem-sdk*.zip   # (SDK_DIR)
-docker ps --filter name=aem-dispatcher --filter name=aem-nginx
-curl -s -o /dev/null -w "%{http_code}\n" http://localhost:9999/
-curl -sk -o /dev/null -w "%{http_code}\n" https://dev-local-www-brand.com/
-```
+| User wants to… | Answer with |
+|---|---|
+| Full setup / start fresh | `make` (prereq → sdk → certs → dispatcher → nginx → hosts → start → wait). Verify prereq installers first (`make prereq`). |
+| Add / change a domain | Edit `CUSTOM_DOMAINS` in `.env` → `make certs` (regenerates automatically when domains change) → `make nginx` → `make hosts` (sudo) → `make reload-nginx` → `make smoke`. No script edits. |
+| Change a port | `make stop` **first** (AEM is found by its port-named jar `aem-<inst>-p<port>.jar`) → edit the `*_PORT` in `.env` → for an AEM port, `make instances` (adds the jar for the new port next to the existing `crx-quickstart/`) → `make start` → `make smoke`. Dispatcher/nginx ports only need `make stop` / edit / `make start`. |
+| No sudo / no hosts-file access | `make browser-no-admin` — Chrome/Edge only, scoped to that window; Safari still needs `make hosts`. |
+| AEM won't stop | `make stop-aem`: SIGTERM, waits with **no timeout** until Oak has closed. Never `kill -9` (repository/index corruption). Watch `make logs-author`. |
+| AEM won't start | `make start-aem` prints the log tail; check Java 21, ports, `make logs-publish`. See troubleshooting. |
+| Java version | Java 21+ (`JAVA_REQUIRED` in `.env`); point `JAVA_HOME` in `.env` at a 21 JDK; `make prereq`. |
+| Edit dispatcher config | Edit `DISPATCHER_SRC_DIR` (default `INSTALL_DIR/dispatcher/src`) — never immutable files → `make dispatcher-validate` → `make stop-dispatcher start-dispatcher`. |
+| Use own project's `dispatcher/src` | Set `DISPATCHER_SRC_DIR` in `.env` to that checkout (must already exist; never seeded; never deleted by uninstall) → `make dispatcher` → restart dispatcher. |
+| See what's cached | Live cache is the Docker volume `aem-dispatcher-cache`, not a host folder: `docker exec aem-dispatcher find /mnt/var/www/html -type f \| sort`. `INSTALL_DIR/dispatcher/cache` is the validator's only. |
+| Purge the cache / stale page | `make dispatcher-flush` (all) or `make dispatcher-flush CACHE_PATH=/content/<site>/<page>` (entry + renditions). No restart; refetched from Publish. Locally nothing auto-invalidates on publish. |
+| Sample content | `make wknd`, or `make start-aem WKND=1`; `FORCE=1 make wknd` reinstalls. |
+| Move SDK / install location | `make set-paths SDK_DIR=… INSTALL_DIR=…` (never moves files) → `make paths`. |
+| Remove everything | `make uninstall` (asks; aborts if AEM still shutting down; keeps SDK zip, `.env`, custom `DISPATCHER_SRC_DIR`). `make clean` = generated certs/conf only. |
+| Add a new stack (Redis, k8s, …) | `mk/<stack>.mk` (auto-included; see `mk/README.md`), scripts in `scripts/<stack>/` sourcing `scripts/lib/common.sh`, ports from `.env`, mac/linux/windows covered. |
+| Magento / other planned stacks | Not in the repo (planned only). Say so; offer to build it as `mk/<stack>.mk` — don't invent scripts. |
 
 ## Script responsibilities
 
@@ -70,101 +83,57 @@ curl -sk -o /dev/null -w "%{http_code}\n" https://dev-local-www-brand.com/
 | `00-check-prereq.sh` | Validates Java ≥ `JAVA_REQUIRED` (21), Docker, tools, SDK zip, writable paths |
 | `01-unpack-sdk.sh` | Finds `SDK_DIR/aem-sdk*.zip`, extracts versioned folder, locates quickstart jar |
 | `02-create-author-publish.sh` | Copies quickstart jar → `INSTALL_DIR/author` and `/publish`, unpacks crx-quickstart |
-| `03-create-cert.sh` | `INSTALL_DIR/certs/server.crt`+`.key`, SANs = all `CUSTOM_DOMAINS` (mkcert, else openssl) |
+| `03-create-cert.sh` | `INSTALL_DIR/certs/server.crt`+`.key`, SANs = all `CUSTOM_DOMAINS` (mkcert, else openssl); regenerates when domains change or `FORCE=1` |
 | `04-install-dispatcher.sh` | Extracts dispatcher tools → `SDK_DIR/dispatcher-sdk-X.Y.Z/`, seeds `INSTALL_DIR/dispatcher/src`, loads image → `INSTALL_DIR/dispatcher/docker/image.env` |
 | `05-create-nginx-config.sh` | Writes `INSTALL_DIR/nginx/conf.d/<domain>.conf` (container paths, → `aem-dispatcher:80`) |
 | `06-start-aem.sh` | `start\|stop\|status [author\|publish]`. PID in `<inst>/aem.pid`, valid only if it is `java … -jar aem-<inst>-p<port>.jar` (stale PIDs dropped, running instances adopted). Start fails with the log tail if Java exits. Stop = SIGTERM + wait until exit, no timeout, never `kill -9` |
-| `07-start-dispatcher.sh` | `start\|stop` dispatcher container (compose service `dispatcher`) |
+| `07-start-dispatcher.sh` | `start\|stop` dispatcher container (compose service `dispatcher`); `flush [<path>]` purges its cache (`make dispatcher-flush`) |
 | `08-start-nginx.sh` | `start\|stop\|reload` nginx SSL container (compose service `nginx`) |
 | `09-health-check.sh` | Checks every hop; `--wait` polls until healthy or `HEALTH_TIMEOUT` |
 | `lib/common.sh` | Sourced by all scripts: .env, defaults, derived paths, SDK globs, `port_open`, `compose()` |
-| `install-wknd.sh` | `make wknd` / `make start-aem WKND=1`: latest (or pinned) WKND "all" package from GitHub → Package Manager API on Author + Publish; waits for readiness without timeout; skips if installed |
+| `urls.sh` | `make urls` / `make smoke` |
+| `install-wknd.sh` | `make wknd` / `make start-aem WKND=1`: WKND "all" package from GitHub → Package Manager on Author + Publish; waits for readiness without timeout; skips if installed |
+| `set-paths.sh` | `make set-paths`: rewrites `SDK_DIR` / `INSTALL_DIR` in `.env` |
+| `open-browser-no-admin.sh` | `make browser-no-admin`: Chrome/Edge with `--host-resolver-rules`, no hosts file |
 | `uninstall.sh` | `make uninstall`: graceful AEM stop (aborts if still running), containers/images/volume, hosts, generated files |
-| `magento/magento.sh` | Magento **test** stack — on hold, untested, not in make (see `docs/session-handoff.md`) |
-
-## SDK file naming — critical patterns
-
-```bash
-# SDK_DIR (from .env, default ./sdk) holds the zip — glob, never hardcode:
-SDK_ZIP=$(find -L "$SDK_DIR" -maxdepth 1 -name "aem-sdk*.zip" | sort | tail -n 1)
-
-# Zip extracts into a versioned subfolder inside SDK_DIR:
-SDK_UNPACKED=$(find -L "$SDK_DIR" -maxdepth 1 -type d -name "aem-sdk-*" | sort | tail -n 1)
-
-# Quickstart jar is inside that subfolder:
-QUICKSTART_JAR=$(find -L "$SDK_UNPACKED" -maxdepth 1 -name "aem-sdk-quickstart-*.jar" | head -n 1)
-
-# Dispatcher shell installer is also inside that subfolder:
-DISPATCHER_SHELL=$(find -L "$SDK_UNPACKED" -maxdepth 1 -name "aem-sdk-dispatcher-tools-*-unix.sh" | head -n 1)
-
-# 04 runs it (--nox11 --quiet) inside SDK_DIR → SDK_DIR/dispatcher-sdk-X.Y.Z/:
-DISP_SDK_DIR=$(find -L "$SDK_DIR" -maxdepth 1 -type d -name "dispatcher-sdk-*" | sort | tail -n 1)
-
-# All of the above are functions in scripts/lib/common.sh:
-#   sdk_zip  sdk_dir  quickstart_jar  dispatcher_tools_sh  dispatcher_sdk_dir
-
-# docker_run.sh is inside that:
-DOCKER_RUN_SH=$(find "$DISP_SDK_DIR" -maxdepth 2 -name "docker_run.sh" | head -n 1)
-```
-
-## Dispatcher + nginx architecture
-
-```
-Browser → https://dev-local-www-brand.com 
-           [nginx container]
-             cert:   INSTALL_DIR/certs/server.crt   (→ /etc/nginx/certs in container)
-             config: INSTALL_DIR/nginx/conf.d/      (→ /etc/nginx/conf.d)
-             → http://aem-dispatcher:80  (host view: http://localhost:9999)
-                [AEM Dispatcher container]
-                  config: INSTALL_DIR/dispatcher/src/  (→ /mnt/dev/src)
-                  → http://host.docker.internal:4503
-                     http://localhost:4503 AEM Publish (local Java process)
-```
-
-Both containers are defined in `docker-compose.yml` on the `aem-local-net` network
-(`aem-nginx`, `aem-dispatcher`). nginx proxies to `http://aem-dispatcher:80` — the
-same container that the host sees as `http://localhost:9999`.
-
-## Platform-specific prereqs
-
-```bash
-# macOS
-bash prereq/mac/install-prereq.sh
-
-# Linux
-bash prereq/linux/install-prereq.sh
-
-# Windows (PowerShell as Admin)
-powershell -File prereq/windows/install-prereq.ps1
-```
 
 ## Run modes
 
-| Instance | Jar | Flags |
+| Instance | Jar (ports from `.env`) | Flags |
 |----------|-----|-------|
-| Author | `INSTALL_DIR/author/aem-author-p4502.jar` | `-r author,local -p 4502` |
-| Publish | `INSTALL_DIR/publish/aem-publish-p4503.jar` | `-r publish,local -p 4503` |
+| Author | `INSTALL_DIR/author/aem-author-p<AEM_AUTHOR_PORT>.jar` | `-r author,local` |
+| Publish | `INSTALL_DIR/publish/aem-publish-p<AEM_PUBLISH_PORT>.jar` | `-r publish,local` |
 
-Run modes, ports and JVM opts come from `.env` (`AUTHOR_RUNMODE`, `PUBLISH_RUNMODE`,
-`AEM_JVM_OPTS`). Java 21 (`JAVA_REQUIRED`); never add `-XX:MaxPermSize`.
+Run modes and JVM opts come from `.env` (`AUTHOR_RUNMODE`, `PUBLISH_RUNMODE`, `AEM_JVM_OPTS`).
 
-## When modifying any script in scripts/
+## When modifying any script in scripts/ or the Makefile
 
-1. Read the script first: `cat scripts/NN-name.sh`
-2. Check if a change affects other platforms — update prereq installers too
-3. Keep scripts independently runnable (not dependent on previous script state where possible)
-4. All generated files go under `INSTALL_DIR` via the derived variables (`CERTS_DIR`, `NGINX_CONF_DIR`, `DISPATCHER_*`) — never literal paths, never the project root
-5. Source `scripts/lib/common.sh` — don't re-implement .env loading, globs or colours
-6. Don't run it yourself — give the user the command (`bash -x scripts/NN-name.sh` for debug output) and wait for the pasted result
-7. macOS: bash 3.2 (no bash-4 features), no `/proc` (use `ps -ww`), no `ss`/`getent`/GNU `ls --time-style`
-8. Update the Makefile target if the script's inputs/outputs change
-9. New stacks (Magento, k8s, ...) → `mk/<stack>.mk`, auto-included by the Makefile
+1. Read the script (and `references/script-guide.md`) first.
+2. Source `scripts/lib/common.sh` — don't re-implement .env loading, globs, colours or `compose()`.
+3. Generated files go under `INSTALL_DIR` via the derived variables (`CERTS_DIR`,
+   `NGINX_CONF_DIR`, `DISPATCHER_*`) — never literal paths, never the project root.
+4. Cross-platform: macOS bash 3.2 (no bash-4 features), no `/proc` (use `ps -ww`), no
+   `ss`/`getent`/GNU-only flags (`sed -i`, `ls --time-style`); Git Bash on Windows rewrites
+   `/paths` in arguments (`MSYS_NO_PATHCONV=1`). Update prereq installers for new tools.
+5. Never renumber scripts; a new action for an existing service is a sub-command of its script,
+   exposed as a `make` target with a `## description` (shows in `make help`).
+6. Deletions: named items only; validate user-supplied paths (absolute, no `..`).
+7. Keep scripts independently runnable; update the Makefile if inputs/outputs change.
+8. Update the docs that move with code (see `AGENTS.md` → Conventions → Docs move with code)
+   and add an eval to `evals/evals.json` for behaviour the agent must get right.
+9. Don't run it yourself — give the user the command (`bash -x scripts/NN-name.sh` for debug
+   output) and wait for the pasted result.
 
 ## Reference docs — read before answering
 
 | File | Load when |
 |------|-----------|
+| `references/troubleshooting.md` | Any error, service not starting/stopping, Docker issues |
+| `references/dispatcher-config.md` | vhost, farm, filters, cache rules, rewrites, inspecting/purging the cache |
+| `references/script-guide.md` | Understanding or modifying scripts in `scripts/` or the Makefile |
 | `references/aem-concepts.md` | AEM architecture, run modes, OSGi, Sling, HTL |
-| `references/dispatcher-config.md` | vhost, farm, cache rules, rewrites |
-| `references/troubleshooting.md` | Any error, service not starting, Docker issues |
-| `references/script-guide.md` | Understanding or modifying scripts in `scripts/` |
+
+## Evals
+
+`evals/evals.json` holds test prompts with expectations (skill-creator format). Re-run them
+after changing this skill or a reference; add one for every new rule or target.

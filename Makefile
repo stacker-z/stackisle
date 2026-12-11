@@ -32,7 +32,7 @@ CYAN  := \033[36m
         sdk sdk-unpack instances certs dispatcher dispatcher-validate nginx hosts hosts-remove \
         browser-no-admin \
         start start-aem start-dispatcher start-nginx wknd \
-        stop stop-aem stop-dispatcher stop-nginx restart restart-aem reload-nginx \
+        stop stop-aem stop-dispatcher stop-nginx dispatcher-flush restart restart-aem reload-nginx \
         set-paths paths status health urls smoke wait logs logs-author logs-publish logs-dispatcher logs-nginx \
         clean uninstall
 
@@ -135,6 +135,9 @@ stop-aem: ## Stop Author + Publish
 restart: stop start ## Restart everything
 
 restart-aem: stop-aem start-aem ## Restart Author + Publish only
+
+dispatcher-flush: ## Purge the dispatcher cache (CACHE_PATH=/content/<site>/... purges one entry/subtree)
+	@bash $(S)/07-start-dispatcher.sh flush "$(CACHE_PATH)"
 
 reload-nginx: ## Test + hot-reload nginx config (after make nginx)
 	@bash $(S)/08-start-nginx.sh reload

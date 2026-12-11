@@ -198,6 +198,8 @@ make smoke      # test SMOKE_PATH on every hop, printing the exact curl used
 make stop-aem   # graceful: waits until the repository has closed — never force-kills
 make restart-aem
 make logs-author | logs-publish | logs-dispatcher | logs-nginx
+make dispatcher-flush                       # purge the dispatcher cache
+make dispatcher-flush CACHE_PATH=/content/… # purge one page/subtree
 make clean      # remove generated certs/conf (keeps AEM + SDK)
 make uninstall  # revert everything: containers, images, hosts entries, AEM repos (asks)
 ```
@@ -220,6 +222,13 @@ New stacks go in `mk/<stack>.mk` and are auto-included by the Makefile — no ed
 core `Makefile` needed.
 
 **Magento (ACaaCS):** on hold, untested, not yet wired into `make`.
+
+## Working with AI agents
+
+Agent instructions live in [`AGENTS.md`](./AGENTS.md) — read by Codex, Cursor, Copilot and
+other agents; [`CLAUDE.md`](./CLAUDE.md) imports it for Claude Code. The project skill in
+`.claude/skills/stackisle/` adds task recipes and reference docs, with behaviour tests in
+`.claude/skills/stackisle/evals/evals.json`. Agents guide — you run every command.
 
 ## Contributing
 

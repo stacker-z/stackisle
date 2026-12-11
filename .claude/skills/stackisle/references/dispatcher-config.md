@@ -2,7 +2,7 @@
 
 > Loaded by the stackisle skill when the user wants to edit dispatcher config:
 > vhosts, farms, cache rules, rewrites, or allowed/denied URLs.
-> The user runs every command (see CLAUDE.md, Working agreement).
+> The user runs every command (see AGENTS.md, Working agreement).
 
 ## Config location
 
@@ -94,6 +94,15 @@ Edit `conf.dispatcher.d/filters/filters.any`. The last matching rule wins:
 Edit `conf.dispatcher.d/cache/rules.any`:
 ```
 /0100 { /type "allow" /glob "/api/v1/public/*" }
+```
+
+### See or purge what is cached
+The live cache is in the Docker volume `aem-dispatcher-cache` (docroot `/mnt/var/www/html` in the
+container), not on the host. `INSTALL_DIR/dispatcher/cache/` is only the validator's.
+```bash
+docker exec aem-dispatcher find /mnt/var/www/html -type f | sort   # list cached files
+make dispatcher-flush                                             # purge everything
+make dispatcher-flush CACHE_PATH=/content/wknd/us/en              # purge one page + renditions
 ```
 
 ### Rewrite rule
